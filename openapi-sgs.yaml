@@ -1,0 +1,415 @@
+openapi: 3.0.1
+info:
+  title: Documentação para a API OData do SGS
+  description: Endpoints públicos para consulta OData.
+  version: "0.0.1"
+servers:
+  - url: /sgspub/rest/odata
+    description: OData
+tags:
+  - name: Entity Sets
+    description: Consultas aos conjuntos de entidades OData.
+paths:
+  /Valores:
+    get:
+      tags:
+        - Entity Sets
+      operationId: listarValores
+      description: >-
+        Retorna valores de uma série. As datas seguem o formato ISO (YYYY-MM-DD);
+        Valores mensais são representados pelo primeiro dia do mês;
+        valores trimestrais pelo primeiro dia do trimestre;
+        valores anuais pelo o primeiro dia do ano.
+      parameters:
+        - $ref: '#/components/parameters/top'
+        - $ref: '#/components/parameters/skip'
+        - $ref: '#/components/parameters/count'
+        - $ref: '#/components/parameters/format'
+        - name: $filter
+          in: query
+          required: false
+          description: >-
+            Filtra os resultados com expressões OData. Suporta eq, ne, gt, ge, lt, le, in,
+            and, or e as funções contains, startswith, endswith, length, tolower, toupper,
+            trim, year, month e day. Use funções de texto em propriedades textuais e funções
+            de data em propriedades Date. Exemplo: Data ge 2020-01-01 and Valor gt 10.
+          schema:
+            type: string
+          example: CodigoSerie eq 1
+        - name: $orderby
+          in: query
+          required: false
+          description: Ordena por CodigoSerie, Data, DataFim ou Valor; a direção da ordenação (asc ou desc) é opcional.
+          schema:
+            type: string
+          example: Data desc
+        - name: $select
+          in: query
+          required: false
+          description: Propriedades a retornar. Também define as colunas do CSV.
+          schema:
+            type: string
+          example: CodigoSerie,Data,DataFim,Valor
+      responses:
+        '200':
+          description: Coleção OData de valores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValoresCollection'
+              examples:
+                valoresJson:
+                  summary: Valores em JSON
+                  value:
+                    value:
+                      - CodigoSerie: 24364
+                        Data: '2005-04-01'
+                        DataFim: null
+                        Valor: 77.71603
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/ValoresXmlFeed'
+              examples:
+                atomFeed:
+                  summary: Feed Atom com valores
+                  value: |
+                    <?xml version='1.0' encoding='UTF-8'?>
+                    <a:feed xmlns:a="http://www.w3.org/2005/Atom" xmlns:m="http://docs.oasis-open.org/odata/ns/metadata" xmlns:d="http://docs.oasis-open.org/odata/ns/data" m:context="$metadata#Valores">
+                      <a:id>/rest/odata/Valores</a:id>
+                      <a:entry>
+                        <a:content type="application/xml">
+                          <m:properties>
+                            <d:CodigoSerie m:type="Int64">24364</d:CodigoSerie>
+                            <d:Data m:type="Date">2005-04-01</d:Data>
+                            <d:DataFim m:null="true"/>
+                            <d:Valor m:type="Decimal">77.716030000000000</d:Valor>
+                          </m:properties>
+                        </a:content>
+                      </a:entry>
+                    </a:feed>
+            text/csv:
+              schema:
+                type: string
+                description: Arquivo CSV UTF-8 com cabeçalho e uma linha por valor.
+              examples:
+                valoresCsv:
+                  summary: Valores em CSV
+                  value: |
+                    CodigoSerie,Data,DataFim,Valor
+                    24364,2005-04-01,,77.716030000000000
+                    29604,2003-01-01,,92.277120000000000
+        '400':
+          description: >-
+            Consulta inválida ou opção não suportada.
+        '406':
+          description: Formato solicitado em $format não suportado.
+
+  /Series:
+    get:
+      tags:
+        - Entity Sets
+      operationId: listarSeries
+      description: >-
+        Retorna código, nome, situação, periodicidade e data do último valor da série.
+        DataUltimoValor pode ser nula.
+      parameters:
+        - $ref: '#/components/parameters/top'
+        - $ref: '#/components/parameters/skip'
+        - $ref: '#/components/parameters/count'
+        - $ref: '#/components/parameters/format'
+        - name: $filter
+          in: query
+          required: false
+          description: >-
+            Filtra os resultados com expressões OData. Suporta eq, ne, gt, ge, lt, le, in,
+            and, or e as funções contains, startswith, endswith, length, tolower, toupper,
+            trim, year, month e day. Use funções de texto em propriedades textuais e funções
+            de data em propriedades Date. Exemplo: Data ge 2020-01-01 and Valor gt 10.
+          schema:
+            type: string
+          example: Codigo eq 1
+        - name: $orderby
+          in: query
+          required: false
+          description: Ordena por uma propriedade da série; a direção (asc ou desc) é opcional.
+          schema:
+            type: string
+          example: Nome asc
+        - name: $select
+          in: query
+          required: false
+          description: Propriedades a retornar. Também define as colunas do CSV.
+          schema:
+            type: string
+          example: Codigo,Nome,Periodicidade
+      responses:
+        '200':
+          description: Séries retornadas no formato solicitado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesCollection'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/SeriesXmlFeed'
+              examples:
+                atomFeed:
+                  summary: Feed Atom com séries
+                  value: |
+                    <?xml version='1.0' encoding='UTF-8'?>
+                    <a:feed xmlns:a="http://www.w3.org/2005/Atom" xmlns:m="http://docs.oasis-open.org/odata/ns/metadata" xmlns:d="http://docs.oasis-open.org/odata/ns/data" m:context="$metadata#Series">
+                      <a:id>/rest/odata/Series</a:id>
+                      <a:entry>
+                        <a:content type="application/xml">
+                          <m:properties>
+                            <d:Codigo m:type="Int64">1</d:Codigo>
+                            <d:Situacao>Ativa</d:Situacao>
+                            <d:Nome>Taxa de câmbio - Livre - Dólar americano (venda) - diário</d:Nome>
+                            <d:DataUltimoValor m:type="Date">2026-09-02</d:DataUltimoValor>
+                            <d:Periodicidade>Diária</d:Periodicidade>
+                          </m:properties>
+                        </a:content>
+                      </a:entry>
+                    </a:feed>
+            text/csv:
+              schema:
+                type: string
+                description: Arquivo CSV UTF-8 com cabeçalho e uma linha por série.
+              examples:
+                seriesCsv:
+                  summary: Séries em CSV
+                  value: |
+                    Codigo,Situacao,Nome,DataUltimoValor,Periodicidade
+                    1,Ativa,Taxa de câmbio - Livre - Dólar americano (venda) - diário,2026-09-02,Diária
+                    3,Desativada,Taxa de câmbio - Flutuante - Dólar turismo - Venda,1999-01-29,Diária
+        '400':
+          description: >-
+            Consulta inválida ou opção não suportada.
+        '406':
+          description: Formato solicitado em $format não suportado.
+
+components:
+  parameters:
+    top:
+      name: $top
+      in: query
+      required: false
+      description: >-
+        Número máximo de itens a retornar. Use com $skip para paginar os resultados.
+      schema:
+        type: integer
+        format: int32
+      example: 100
+    skip:
+      name: $skip
+      in: query
+      required: false
+      description: Número de itens a ignorar. O padrão é 0.
+      schema:
+        type: integer
+        format: int32
+        default: 0
+    count:
+      name: $count
+      in: query
+      required: false
+      description: Se true, inclui a contagem total na resposta.
+      schema:
+        type: boolean
+        default: false
+    format:
+      name: $format
+      in: query
+      required: false
+      description: Formato da resposta.
+      schema:
+        type: string
+        enum:
+          - json
+          - xml
+          - text/csv
+      example: json
+  schemas:
+    ValoresXmlFeed:
+      type: object
+      description: Feed Atom OData de valores.
+      xml:
+        name: feed
+        namespace: http://www.w3.org/2005/Atom
+        prefix: a
+      properties:
+        id:
+          type: string
+          xml:
+            name: id
+            namespace: http://www.w3.org/2005/Atom
+            prefix: a
+        entry:
+          type: array
+          xml:
+            name: entry
+            namespace: http://www.w3.org/2005/Atom
+            prefix: a
+          items:
+            type: object
+            xml:
+              name: entry
+              namespace: http://www.w3.org/2005/Atom
+              prefix: a
+            properties:
+              CodigoSerie:
+                type: integer
+                format: int64
+                xml:
+                  name: CodigoSerie
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+              Data:
+                type: string
+                format: date
+                xml:
+                  name: Data
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+              DataFim:
+                type: string
+                format: date
+                nullable: true
+                xml:
+                  name: DataFim
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+              Valor:
+                type: number
+                format: double
+                xml:
+                  name: Valor
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+    SeriesXmlFeed:
+      type: object
+      description: Feed Atom OData de séries.
+      xml:
+        name: feed
+        namespace: http://www.w3.org/2005/Atom
+        prefix: a
+      properties:
+        id:
+          type: string
+          xml:
+            name: id
+            namespace: http://www.w3.org/2005/Atom
+            prefix: a
+        entry:
+          type: array
+          xml:
+            name: entry
+            namespace: http://www.w3.org/2005/Atom
+            prefix: a
+          items:
+            type: object
+            xml:
+              name: entry
+              namespace: http://www.w3.org/2005/Atom
+              prefix: a
+            properties:
+              Codigo:
+                type: integer
+                format: int64
+                xml:
+                  name: Codigo
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+              Situacao:
+                type: string
+                xml:
+                  name: Situacao
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+              Nome:
+                type: string
+                xml:
+                  name: Nome
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+              DataUltimoValor:
+                type: string
+                format: date
+                nullable: true
+                xml:
+                  name: DataUltimoValor
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+              Periodicidade:
+                type: string
+                xml:
+                  name: Periodicidade
+                  namespace: http://docs.oasis-open.org/odata/ns/data
+                  prefix: d
+    ValoresCollection:
+      type: object
+      properties:
+        '@odata.context':
+          type: string
+        '@odata.count':
+          type: integer
+          format: int64
+          description: Contagem total de resultados, incluída quando $count=true.
+        value:
+          type: array
+          items:
+            $ref: '#/components/schemas/Valor'
+      required:
+        - value
+    Valor:
+      type: object
+      properties:
+        CodigoSerie:
+          type: integer
+          format: int64
+        Data:
+          type: string
+          format: date
+        DataFim:
+          type: string
+          format: date
+          nullable: true
+        Valor:
+          type: number
+          format: double
+    SeriesCollection:
+      type: object
+      properties:
+        '@odata.context':
+          type: string
+        '@odata.count':
+          type: integer
+          format: int64
+          description: Contagem total de resultados, incluída quando $count=true.
+        value:
+          type: array
+          items:
+            $ref: '#/components/schemas/Serie'
+      required:
+        - value
+    Serie:
+      type: object
+      properties:
+        Codigo:
+          type: integer
+          format: int64
+          description: Código identificador da série.
+        Situacao:
+          type: string
+          description: Situação da série.
+        Nome:
+          type: string
+          description: Nome da série.
+        DataUltimoValor:
+          type: string
+          format: date
+          nullable: true
+          description: Data do último valor da série.
+        Periodicidade:
+          type: string
+          description: Periodicidade da série.

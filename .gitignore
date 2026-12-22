@@ -1,0 +1,52 @@
+﻿# Ambientes virtuais
+.venv/
+venv/
+env/
+
+# Variáveis de ambiente e credenciais
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Build e distribuição
+build/
+dist/
+
+# IDE e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# AWS
+.aws-sam/
+.aws/
+samconfig.toml
+
+# Segredos, arquivos locais e temporários
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+*.secret
+*.credentials
+credentials
+credentials.*
+*.log
+*.tmp
+*.temp
+*.bak
+*~
+inspection_pipeline.txt

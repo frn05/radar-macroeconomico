@@ -1,0 +1,55 @@
+﻿{
+  "Comment": "Pipeline do Radar Macroeconomico - BCB SGS e Focus",
+  "StartAt": "IngestaoParalela",
+  "States": {
+    "IngestaoParalela": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "IngerirSGS",
+          "States": {
+            "IngerirSGS": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${SgsFunctionArn}",
+                "Payload": {}
+              },
+              "OutputPath": "$.Payload",
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "IngerirFocus",
+          "States": {
+            "IngerirFocus": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${FocusFunctionArn}",
+                "Payload": {}
+              },
+              "OutputPath": "$.Payload",
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultPath": "$.ingestion_results",
+      "Next": "PublicarAnalytics"
+    },
+    "PublicarAnalytics": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${PublishFunctionArn}",
+        "Payload": {
+          "ingestion_results.$": "$.ingestion_results"
+        }
+      },
+      "OutputPath": "$.Payload",
+      "End": true
+    }
+  }
+}

@@ -1,0 +1,168 @@
+﻿AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Radar Macroeconomico - Pipeline BCB com Aurora DSQL
+
+Parameters:
+  DSQLClusterArn:
+    Type: String
+    Description: ARN do cluster Aurora DSQL
+
+  DSQLHost:
+    Type: String
+    Description: Hostname do cluster Aurora DSQL (fornecer durante o deploy)
+
+  DSQLDatabase:
+    Type: String
+    Default: postgres
+
+  DSQLUser:
+    Type: String
+    Default: admin
+
+  AWSRegion:
+    Type: String
+    Default: us-east-2
+
+  ScheduleExpression:
+    Type: String
+    Default: "cron(0 10 * * ? *)"
+    Description: Agendamento UTC. 10h UTC corresponde a 7h em Brasilia.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - x86_64
+    CodeUri: ../src/
+    MemorySize: 1024
+    Timeout: 900
+    Environment:
+      Variables:
+        RADAR_DSQL_HOST: !Ref DSQLHost
+        RADAR_DSQL_DATABASE: !Ref DSQLDatabase
+        RADAR_DSQL_USER: !Ref DSQLUser
+        RADAR_AWS_REGION: !Ref AWSRegion
+
+Resources:
+  SgsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: radar-macro-sgs
+      Handler: radar.aws_handlers.sgs.handler
+      Description: Ingestao das sete series SGS do Banco Central
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dsql:DbConnectAdmin
+              Resource: !Ref DSQLClusterArn
+
+  FocusFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: radar-macro-focus
+      Handler: radar.aws_handlers.focus.handler
+      Description: Ingestao das expectativas anuais Focus
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dsql:DbConnectAdmin
+              Resource: !Ref DSQLClusterArn
+
+  PublishFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: radar-macro-publish
+      Handler: radar.aws_handlers.publish.handler
+      Description: Publicacao controlada do staging para analytics
+      Timeout: 300
+      MemorySize: 1024
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dsql:DbConnectAdmin
+              Resource: !Ref DSQLClusterArn
+
+  PipelineStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: radar-macro-pipeline
+      Type: STANDARD
+      DefinitionUri: statemachine/pipeline.asl.json
+      DefinitionSubstitutions:
+        SgsFunctionArn: !GetAtt SgsFunction.Arn
+        FocusFunctionArn: !GetAtt FocusFunction.Arn
+        PublishFunctionArn: !GetAtt PublishFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref SgsFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref FocusFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref PublishFunction
+
+  SchedulerExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - scheduler.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Policies:
+        - PolicyName: StartRadarStateMachine
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - states:StartExecution
+                Resource: !Ref PipelineStateMachine
+
+  DailySchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: radar-macro-daily
+      Description: Agendamento diario do Radar Macroeconomico
+      GroupName: default
+      State: DISABLED
+      ScheduleExpression: !Ref ScheduleExpression
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      Target:
+        Arn: !Ref PipelineStateMachine
+        RoleArn: !GetAtt SchedulerExecutionRole.Arn
+        Input: "{}"
+
+Outputs:
+  SgsFunctionArn:
+    Description: ARN da Lambda SGS
+    Value: !GetAtt SgsFunction.Arn
+
+  FocusFunctionArn:
+    Description: ARN da Lambda Focus
+    Value: !GetAtt FocusFunction.Arn
+
+  PublishFunctionArn:
+    Description: ARN da Lambda de publicacao
+    Value: !GetAtt PublishFunction.Arn
+
+  StateMachineArn:
+    Description: ARN da Step Functions
+    Value: !Ref PipelineStateMachine
+
+  ScheduleName:
+    Description: Agendamento criado, inicialmente desativado
+    Value: !Ref DailySchedule
